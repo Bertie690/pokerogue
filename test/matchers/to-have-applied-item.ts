@@ -2,28 +2,21 @@ import { getPokemonNameWithAffix } from "#app/messages";
 import { allHeldItems } from "#data/data-lists";
 import { HeldItemEffect } from "#enums/held-item-effect";
 import { HeldItemNames } from "#enums/held-item-id";
-import { HeldItem } from "#items/held-item";
+import { Pokemon } from "#field/pokemon";
+import type { HeldItem } from "#items/held-item";
 import { getOnelineDiffStr } from "#test/utils/string-utils";
 import { isPokemonInstance, receivedStr } from "#test/utils/test-utils";
 import type { HeldItemEffectParamMap } from "#types/held-item-parameter";
 import type { ApplicableHeldItemId, ExtractHeldItemEffect } from "#types/held-item-types";
 import type { AtLeastOne } from "#types/type-helpers";
 import { enumValueToKey } from "#utils/enums";
-import type { MatcherState, SyncMatcherResult } from "vitest";
-import { type MockInstance, vi } from "vitest";
+import type { IsEmptyObject } from "type-fest";
+import { type MatcherState, type MockInstance, type SyncMatcherResult, vi } from "vitest";
 
-/**
- * Internal union type containing all {@linkcode HeldItemEffect}s whose parameters
- * solely contain `Pokemon`.
- */
-type EffectsUsingDefaultParams = {
-  [E in HeldItemEffect]: keyof HeldItemEffectParamMap[E] extends "pokemon" ? E : never;
-}[HeldItemEffect];
-
+type ExtraParams<E extends HeldItemEffect> = Omit<HeldItemEffectParamMap[E], "pokemon">;
 /** Options type for {@linkcode toHaveAppliedItem}. */
-export type ToHaveAppliedItemOptions<E extends HeldItemEffect> = E extends EffectsUsingDefaultParams
-  ? never
-  : AtLeastOne<Omit<HeldItemEffectParamMap[E], "pokemon">>;
+export type ToHaveAppliedItemOptions<E extends HeldItemEffect> =
+  IsEmptyObject<ExtraParams<E>> extends true ? never : AtLeastOne<ExtraParams<E>>;
 
 /**
  * Used during unit tests to ensure effects were applied correctly.
@@ -38,8 +31,15 @@ export function toHaveAppliedItem<T extends ApplicableHeldItemId, E extends Extr
   received: unknown,
   id: T,
   effect: E,
-  options: ToHaveAppliedItemOptions<E> = {} as ToHaveAppliedItemOptions<E>,
-): SyncMatcherResult {
+  options?: ToHaveAppliedItemOptions<E>,
+): SyncMatcherResult;
+export function toHaveAppliedItem<E extends HeldItemEffect>(
+  this: MatcherState,
+  received: unknown,
+  id: ApplicableHeldItemId,
+  effect: E,
+  options?: HeldItemEffectParamMap[E],
+) {
   if (!isPokemonInstance(received)) {
     return {
       pass: this.isNot,
@@ -50,27 +50,20 @@ export function toHaveAppliedItem<T extends ApplicableHeldItemId, E extends Extr
   const item: HeldItem = allHeldItems[id];
   const itemName = HeldItemNames[id];
 
-  // This is technically checked by the type system, but better safe than sorry
-  if (!(item instanceof HeldItem)) {
-    return {
-      pass: this.isNot,
-      message: () => `Cannot check application of cosmetic item ID ${itemName}!`,
-    };
-  }
-
   if (!item.hasEffect(effect)) {
+    item;
     return {
       pass: this.isNot,
       message: () =>
         `Held item ${itemName}'s effects does not include HeldItemEffect.${enumValueToKey(HeldItemEffect, effect)}!`,
       expected: enumValueToKey(HeldItemEffect, effect),
-      actual: (Object.keys(item["effects"]) as `${HeldItemEffect}`[]).map(e =>
-        enumValueToKey(HeldItemEffect, Number(e) as HeldItemEffect),
-      ),
+      actual: Object.keys(item["effects"]).map(e => enumValueToKey(HeldItemEffect, Number(e) satisfies HeldItemEffect)),
     };
   }
 
-  if (!vi.isMockFunction(item.apply)) {
+  // NB: This would lose the `this` binding on the call itself
+  const { apply } = item;
+  if (!vi.isMockFunction(item)) {
     return {
       pass: this.isNot,
       message: () => `Held item ${itemName}'s \`apply\` function is not a spy!`,
@@ -82,9 +75,8 @@ export function toHaveAppliedItem<T extends ApplicableHeldItemId, E extends Extr
   } as unknown as Partial<HeldItemEffectParamMap[E]>;
 
   const applyCalls = (item.apply as unknown as MockInstance<typeof item.apply>).mock.calls;
-  const matchingCalls = applyCalls.filter(([, callParams]) => callParams.pokemon === received);
-  // Only consider matching pokemon (above), but we strip the pokemon when comparing
-  // as deep comparisons of Pokemon objects are prohibitively expensive
+  // Only consider matching pokemon, but strip the pokemon when comparing;
+  // deep comparisons of Pokemon objects are prohibitively expensive and rarely needed
   const calls = matchingCalls.map(([callEffect, callParams]) => {
     const { pokemon: _pokemon, ...rest } = callParams;
     return [callEffect, rest];

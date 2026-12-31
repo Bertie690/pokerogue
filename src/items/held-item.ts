@@ -147,6 +147,10 @@ export abstract class HeldItemBase {
   }
 }
 
+interface AnyHeldItem extends HeldItemBase {
+  hasEffect<E extends HeldItemEffect>(effect: E): this is HeldItem<HeldItemAttr<E>>;
+}
+
 /**
  * Class for all non-cosmetic held items
  * (i.e. ones that can have their effects applied during or outside of battle).
@@ -157,7 +161,7 @@ export abstract class HeldItemBase {
  * While exposing the exact kinds of attributes this class supports technically breaks encapsulation,
  * this is required for existing code to work without excessive type assertions.
  */
-export class HeldItem<Attrs extends HeldItemAttr = HeldItemAttr> extends HeldItemBase {
+export class HeldItem<out Attrs extends HeldItemAttr = HeldItemAttr> extends HeldItemBase {
   /**
    * An object matching each supported {@linkcode HeldItemEffect} to the attributes that implement said effect.
    */

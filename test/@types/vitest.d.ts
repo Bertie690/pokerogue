@@ -12,6 +12,7 @@ import type { AbilityId } from "#enums/ability-id";
 import type { ArenaTagSide } from "#enums/arena-tag-side";
 import type { ArenaTagType } from "#enums/arena-tag-type";
 import type { BattlerTagType } from "#enums/battler-tag-type";
+import type { HeldItemEffect } from "#enums/held-item-effect";
 import type { HeldItemCategoryId, HeldItemId } from "#enums/held-item-id";
 import type { MoveId } from "#enums/move-id";
 import type { PokemonType } from "#enums/pokemon-type";
@@ -22,6 +23,7 @@ import type { TrainerItemId } from "#enums/trainer-item-id";
 import type { WeatherType } from "#enums/weather-type";
 import type { Arena } from "#field/arena";
 import type { Pokemon } from "#field/pokemon";
+import type { HeldItem } from "#items/held-item";
 import type { PokemonMove } from "#moves/pokemon-move";
 import type { OneOther } from "#test/@types/test-helpers";
 import type { GameManager } from "#test/framework/game-manager";
@@ -33,6 +35,7 @@ import type { ToHaveHpOptions } from "#test/matchers/to-have-hp";
 import type { PartiallyFilledPositionalTag } from "#test/matchers/to-have-positional-tag";
 import type { PartiallyFilledStatus } from "#test/matchers/to-have-status-effect";
 import type { ToHaveTypesOptions } from "#test/matchers/to-have-types";
+import type { ApplicableHeldItemId, ExtractHeldItemEffect } from "#types/held-item-types";
 import type { PhaseString } from "#types/phase-types";
 import type { GetEffectiveStatParams } from "#types/pokemon-common";
 import type { TurnMove } from "#types/turn-move";
@@ -254,7 +257,7 @@ interface GameManagerMatchers<R extends void | Promise<void>> {
    * @param expectedItem - The {@linkcode TrainerItemId} to check
    * @param count - (Default `1`) The expected stack size of the item
    */
-  toHaveTrainerItem(expectedItem: TrainerItemId, count?: number): void;
+  toHaveTrainerItem(expectedItem: TrainerItemId, count?: number): R;
 }
 
 // #endregion GameManager Matchers
@@ -330,11 +333,11 @@ interface PokemonMatchers<R extends void | Promise<void>> {
    * @param effect - One of `item`'s applicable {@linkcode HeldItemEffect} whose application will be checked
    * @param options - A partially-filled parameters object used to query the arguments `item` was called with
    */
-  toHaveAppliedItem<T extends ApplicableHeldItemIdEffect, E extends ExtractItemEffect<T>>(
+  toHaveAppliedItem<T extends ApplicableHeldItemId, E extends ExtractHeldItemEffect<T>>(
     id: T,
     effect: E,
     options?: ToHaveAppliedItemOptions<E>,
-  ): void;
+  ): R;
 
   /**
    * Check whether a {@linkcode Pokemon}'s current typing includes the given types.
@@ -471,13 +474,13 @@ interface PokemonMatchers<R extends void | Promise<void>> {
    * @param expectedId - The {@linkcode HeldItemId} or {@linkcode HeldItemCategoryId} to check
    * @param count - (Default `1`) The number of items that should be present
    */
-  toHaveHeldItem(expectedId: HeldItemId | HeldItemCategoryId, count?: number): void;
+  toHaveHeldItem(expectedId: HeldItemId | HeldItemCategoryId, count?: number): R;
   /**
    * Check whether a {@linkcode Pokemon} has a given held item.
    * @param received - The object to check. Should be a {@linkcode Pokemon}
    * @param expectedSpecs - A partially-filled {@linkcode HeldItemSpecs} containing the desired values
    */
-  toHaveHeldItem(expectedSpecs: ExpectedHeldItemType): void;
+  toHaveHeldItem(expectedSpecs: ExpectedHeldItemType): R;
 }
 
 // #endregion Pokemon Matchers
